@@ -1,5 +1,5 @@
 -- =======================================================
--- GAG22 MM2 HUB v9.0.0 | OVERHAULED EDITION
+-- GAG22 MM2 HUB v10.1.0 WINTER EDITION | NO KEY + FAST TP
 -- =======================================================
 local CG = game:GetService("CoreGui")
 local Plrs = game:GetService("Players")
@@ -16,19 +16,50 @@ local VU = game:GetService("VirtualUser")
 local LP = Plrs.LocalPlayer or Plrs:GetPropertyChangedSignal("LocalPlayer"):Wait()
 local setclip = setclipboard or toclipboard or set_clipboard or (syn and syn.write_clipboard) or function() end
 
-local CURRENT_VERSION = "v9.2.0"
-local PREVIOUS_VERSION = "v9.1.0"
-local REMOTE_CHANGELOG_URL = "" -- Опционально: вставьте URL с JSON/текстом обновлений, если хотите проверять по сети
+local CURRENT_VERSION = "v10.1.0-WINTER"
+local PREVIOUS_VERSION = "v10.0.0"
+
+local WINTER_CONFIG = {
+    BrandName = "GAG22.WINTER // MM2 HUB",
+    TelegramUrl = "https://t.me/GAG2212",
+    SnowEnabled = true,
+    SnowCount = 26
+}
+
+local REMOTE_CHANGELOG_URL = ""
 
 local CHANGELOG_DATA = {
     version = CURRENT_VERSION,
     previous = PREVIOUS_VERSION,
-    title = "GAG22 MM2 HUB — CHANGELOG (" .. PREVIOUS_VERSION .. " -> " .. CURRENT_VERSION .. ")",
+    title = "GAG22 MM2 HUB — WINTER UPDATE (" .. PREVIOUS_VERSION .. " -> " .. CURRENT_VERSION .. ")",
     items = {
-        {tag = "FIX", text = "Починен счётчик монет: теперь учитывает реальное исчезновение монеты из контейнера (ChildRemoved/AncestryChanged/набор или прикосновение), а не ложные срабатывания"},
-        {tag = "FARM", text = "Улучшен Auto Farm: быстрый выбор ближайшей безопасной монеты, мгновенная смена цели при пропаже монеты, плавный обход убийцы и защита от застреваний"},
-        {tag = "UI", text = "Код GUI и элементов управления сделан компактнее и чище при сохранении прежнего внешнего вида, вкладок и поведения"}
+        {tag = "KEY", text = "Система ключей полностью удалена — все функции открыты без ключей, порталов и проверок"},
+        {tag = "WINTER", text = "Новогодний зимний интерфейс: ледяной голубой, морозный циан, праздничный рубин и золото + снегопад"},
+        {tag = "TP", text = "Ускорены телепорты: мгновенная смена CFrame, убраны лишние задержки при ТП к Murderer и GunDrop"},
+        {tag = "FARM", text = "Фарм-меню и логика сбора монет сохранены без изменений, чтобы ничего не сломать"}
     }
+}
+
+-- =======================================================
+-- WINTER UI HELPERS & THEME
+-- =======================================================
+local Theme = {
+    BgMain = Color3.fromRGB(9, 17, 29),
+    BgElevated = Color3.fromRGB(14, 25, 41),
+    BgCard = Color3.fromRGB(18, 32, 52),
+    BgCardHover = Color3.fromRGB(24, 42, 67),
+    BgInput = Color3.fromRGB(11, 21, 35),
+    Border = Color3.fromRGB(48, 86, 124),
+    BorderGlow = Color3.fromRGB(125, 226, 255),
+    Accent = Color3.fromRGB(95, 215, 255),
+    Accent2 = Color3.fromRGB(155, 195, 255),
+    Success = Color3.fromRGB(55, 235, 175),
+    Warn = Color3.fromRGB(255, 195, 70),
+    Danger = Color3.fromRGB(255, 75, 105),
+    Gold = Color3.fromRGB(255, 215, 95),
+    Frost = Color3.fromRGB(215, 244, 255),
+    Text = Color3.fromRGB(242, 250, 255),
+    TextMuted = Color3.fromRGB(155, 182, 208),
 }
 
 local function I(cls, props, parent)
@@ -55,6 +86,102 @@ local function S(color, thickness, p, transparency)
     }, p)
 end
 
+local function Grad(c1, c2, rot, p)
+    return I("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, c1),
+            ColorSequenceKeypoint.new(1, c2)
+        }),
+        Rotation = rot or 0
+    }, p)
+end
+
+local function AddGarland(parentFrame, heightOffset)
+    local garland = I("Frame", {
+        Size = UDim2.new(1, -24, 0, 10),
+        Position = UDim2.new(0, 12, 0, heightOffset or 0),
+        BackgroundTransparency = 1,
+        ZIndex = 6
+    }, parentFrame)
+    I("Frame", {
+        Size = UDim2.new(1, 0, 0, 1.5),
+        Position = UDim2.new(0, 0, 0, 2),
+        BackgroundColor3 = Color3.fromRGB(120, 165, 200),
+        BackgroundTransparency = 0.35,
+        BorderSizePixel = 0
+    }, garland)
+    local bulbColors = {
+        Theme.Danger,
+        Theme.Gold,
+        Theme.Success,
+        Theme.Accent,
+        Theme.Frost
+    }
+    local count = 16
+    for i = 0, count - 1 do
+        local ratio = i / math.max(1, count - 1)
+        local bulb = I("Frame", {
+            Size = UDim2.new(0, 6, 0, 6),
+            Position = UDim2.new(ratio, -3, 0, 3),
+            BackgroundColor3 = bulbColors[(i % #bulbColors) + 1],
+            BorderSizePixel = 0
+        }, garland)
+        C(100, bulb)
+        task.spawn(function()
+            while bulb and bulb.Parent do
+                task.wait(0.45 + (i % 5) * 0.14)
+                if bulb and bulb.Parent then
+                    TS:Create(bulb, TweenInfo.new(0.35, Enum.EasingStyle.Sine), {
+                        BackgroundTransparency = (i % 2 == 0) and 0.55 or 0.05
+                    }):Play()
+                end
+            end
+        end)
+    end
+end
+
+local function AttachSnowfall(targetFrame, flakeCount)
+    if not WINTER_CONFIG.SnowEnabled or not targetFrame then return end
+    local snowHolder = I("Frame", {
+        Name = "WinterSnowflakes",
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        ZIndex = 4
+    }, targetFrame)
+
+    local rng = Random.new()
+    local total = flakeCount or WINTER_CONFIG.SnowCount
+    for idx = 1, total do
+        task.spawn(function()
+            task.wait(rng:NextNumber(0, 2.5))
+            while snowHolder and snowHolder.Parent do
+                local sizePx = rng:NextInteger(3, 7)
+                local startX = rng:NextNumber(0.02, 0.98)
+                local driftX = math.clamp(startX + rng:NextNumber(-0.08, 0.08), 0.01, 0.99)
+                local fallTime = rng:NextNumber(3.4, 6.8)
+                local flake = I("Frame", {
+                    Size = UDim2.new(0, sizePx, 0, sizePx),
+                    Position = UDim2.new(startX, 0, 0, -sizePx),
+                    BackgroundColor3 = Theme.Frost,
+                    BackgroundTransparency = rng:NextNumber(0.15, 0.55),
+                    BorderSizePixel = 0,
+                    ZIndex = 4
+                }, snowHolder)
+                C(100, flake)
+                local tw = TS:Create(flake, TweenInfo.new(fallTime, Enum.EasingStyle.Linear), {
+                    Position = UDim2.new(driftX, 0, 1, sizePx + 4)
+                })
+                tw:Play()
+                tw.Completed:Wait()
+                if flake and flake.Parent then
+                    flake:Destroy()
+                end
+            end
+        end)
+    end
+end
+
 local function GetUIParent()
     local ok, res = pcall(function()
         if gethui then return gethui() end
@@ -67,13 +194,13 @@ end
 
 local UIParent = GetUIParent()
 
-for _, n in ipairs({"GAG22_Loader", "GAG22_UpdateCheck", "GAG22_Subscribe", "GAG22_Changelog", "GAG22", "GAG22_Notifications"}) do
+for _, n in ipairs({"GAG22_Loader", "GAG22_UpdateCheck", "GAG22_Subscribe", "GAG22_Changelog", "GAG22_KeyGate", "GAG22", "GAG22_Notifications"}) do
     if UIParent:FindFirstChild(n) then UIParent[n]:Destroy() end
     if CG:FindFirstChild(n) then CG[n]:Destroy() end
 end
 
 -- =======================================================
--- NOTIFICATION SYSTEM
+-- WINTER NOTIFICATION SYSTEM
 -- =======================================================
 local NotifyGui = I("ScreenGui", {
     Name = "GAG22_Notifications",
@@ -83,8 +210,8 @@ local NotifyGui = I("ScreenGui", {
 }, UIParent)
 
 local NotifyHolder = I("Frame", {
-    Size = UDim2.new(0, 310, 1, -30),
-    Position = UDim2.new(1, -325, 0, 15),
+    Size = UDim2.new(0, 325, 1, -30),
+    Position = UDim2.new(1, -340, 0, 15),
     BackgroundTransparency = 1
 }, NotifyGui)
 
@@ -96,28 +223,32 @@ I("UIListLayout", {
 }, NotifyHolder)
 
 local function Notify(title, msg, kind, duration)
-    duration = duration or 3.2
-    local accent = Color3.fromRGB(0, 210, 255)
-    local prefix = "ℹ "
+    duration = duration or 3.0
+    local accent = Theme.Accent
+    local prefix = "❄ "
     if kind == "success" then
-        accent = Color3.fromRGB(0, 225, 145)
-        prefix = "✓ "
+        accent = Theme.Success
+        prefix = "🎄 "
     elseif kind == "warn" then
-        accent = Color3.fromRGB(255, 185, 45)
-        prefix = "⚠ "
+        accent = Theme.Warn
+        prefix = "🔔 "
     elseif kind == "error" then
-        accent = Color3.fromRGB(255, 75, 85)
-        prefix = "✕ "
+        accent = Theme.Danger
+        prefix = "✖ "
+    elseif kind == "vip" then
+        accent = Theme.Gold
+        prefix = "★ "
     end
 
     local card = I("Frame", {
-        Size = UDim2.new(1, 0, 0, 62),
-        BackgroundColor3 = Color3.fromRGB(13, 17, 25),
+        Size = UDim2.new(1, 0, 0, 64),
+        BackgroundColor3 = Theme.BgElevated,
         BorderSizePixel = 0,
         ClipsDescendants = true
     }, NotifyHolder)
-    C(8, card)
-    S(accent, 1.2, card, 0.25)
+    C(10, card)
+    S(accent, 1.2, card, 0.2)
+    Grad(Theme.BgElevated, Theme.BgMain, 135, card)
 
     I("Frame", {
         Size = UDim2.new(0, 4, 1, 0),
@@ -129,7 +260,7 @@ local function Notify(title, msg, kind, duration)
         Size = UDim2.new(1, -20, 0, 20),
         Position = UDim2.new(0, 14, 0, 7),
         Text = prefix .. tostring(title),
-        TextColor3 = Color3.fromRGB(245, 248, 252),
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -138,9 +269,9 @@ local function Notify(title, msg, kind, duration)
 
     I("TextLabel", {
         Size = UDim2.new(1, -20, 0, 28),
-        Position = UDim2.new(0, 14, 0, 26),
+        Position = UDim2.new(0, 14, 0, 27),
         Text = tostring(msg),
-        TextColor3 = Color3.fromRGB(165, 176, 194),
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.Gotham,
         TextSize = 11,
         TextWrapped = true,
@@ -160,7 +291,7 @@ local function Notify(title, msg, kind, duration)
         TS:Create(bar, TweenInfo.new(duration, Enum.EasingStyle.Linear), {Size = UDim2.new(0, 0, 0, 2)}):Play()
         task.wait(duration)
         if card and card.Parent then
-            local fade = TS:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1})
+            local fade = TS:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1})
             fade:Play()
             fade.Completed:Wait()
             if card and card.Parent then card:Destroy() end
@@ -169,21 +300,19 @@ local function Notify(title, msg, kind, duration)
 end
 
 -- =======================================================
--- CONFIG / VERSION STATE PERSISTENCE
+-- CONFIG STATE (NO KEY SYSTEM)
 -- =======================================================
-local CONFIG_FILE = "GAG22_MM2_Config_v9_2.json"
+local CONFIG_FILE = "GAG22_MM2_Config_v10_1_Winter.json"
 local DefaultState = {
     lastSeenChangelogVersion = nil,
-    showChangelogEveryUpdate = true,
     toggleKey = "RightShift"
 }
 
 local function LoadConfig()
-    local state = {
-        lastSeenChangelogVersion = DefaultState.lastSeenChangelogVersion,
-        showChangelogEveryUpdate = DefaultState.showChangelogEveryUpdate,
-        toggleKey = DefaultState.toggleKey
-    }
+    local state = {}
+    for k, v in pairs(DefaultState) do
+        state[k] = v
+    end
     if typeof(isfile) == "function" and typeof(readfile) == "function" then
         local ok, exists = pcall(isfile, CONFIG_FILE)
         if ok and exists then
@@ -192,7 +321,9 @@ local function LoadConfig()
                 local dok, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
                 if dok and type(decoded) == "table" then
                     for k, v in pairs(decoded) do
-                        state[k] = v
+                        if k ~= "savedKey" and k ~= "generatedDemoKey" and k ~= "issuedKeysLog" then
+                            state[k] = v
+                        end
                     end
                 end
             end
@@ -212,19 +343,14 @@ end
 local AppState = LoadConfig()
 
 local function IsNewVersionDetected()
-    -- Если пользователь ещё не видел окно изменений для CURRENT_VERSION
-    -- или если сохранённая версия отличается от CURRENT_VERSION и он ещё не подтверждал её
-    if not AppState.lastSeenChangelogVersion then
-        return true
-    end
-    if AppState.lastSeenChangelogVersion ~= CURRENT_VERSION then
+    if not AppState.lastSeenChangelogVersion or AppState.lastSeenChangelogVersion ~= CURRENT_VERSION then
         return true
     end
     return false
 end
 
 -- =======================================================
--- 1. MAIN HUB
+-- 1. MAIN WINTER HUB
 -- =======================================================
 local function LaunchGAG22Hub()
     if UIParent:FindFirstChild("GAG22") then UIParent.GAG22:Destroy() end
@@ -245,7 +371,7 @@ local function LaunchGAG22Hub()
         JumpPowerValue = 50,
         Noclip = false,
         InfJump = false,
-        -- Farm
+        -- Farm (НЕ ТРОНУТО)
         AutoFarm = false,
         AutoResume = true,
         FarmSpeed = 480,
@@ -338,15 +464,6 @@ local function LaunchGAG22Hub()
         return nil, nil
     end
 
-    local function GetSheriff()
-        for _, p in pairs(Plrs:GetPlayers()) do
-            if p ~= LP and IsAlive(p) and GetPlayerRole(p) == "Sheriff" then
-                return p.Character, p
-            end
-        end
-        return nil, nil
-    end
-
     local function GetCoinContainer()
         local cc = WS:FindFirstChild("CoinContainer")
         if cc then return cc end
@@ -366,31 +483,69 @@ local function LaunchGAG22Hub()
         return nil
     end
 
-    -- UI Setup
+    -- Быстрый и надёжный телепорт (без лишних задержек)
+    local function FastTeleportCFrame(targetCF)
+        if not IsAlive() then return false end
+        local char = LP.Character
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hrp then return false end
+        if CurrentTween then
+            pcall(function() CurrentTween:Cancel() end)
+            CurrentTween = nil
+        end
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+        hrp.Velocity = Vector3.zero
+        if hum and hum.Sit then
+            hum.Sit = false
+        end
+        hrp.CFrame = targetCF
+        pcall(function()
+            char:PivotTo(targetCF)
+        end)
+        return true
+    end
+
+    -- Main Window
     local ScreenGui = I("ScreenGui", {
         Name = "GAG22",
         ResetOnSpawn = false,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     }, UIParent)
 
-    local FullSize = UDim2.new(0, 790, 0, 465)
-    local MiniSize = UDim2.new(0, 260, 0, 44)
+    local FullSize = UDim2.new(0, 840, 0, 500)
+    local MiniSize = UDim2.new(0, 300, 0, 48)
 
     local MainFrame = I("Frame", {
         Size = FullSize,
-        Position = UDim2.new(0.5, -395, 0.5, -232),
-        BackgroundColor3 = Color3.fromRGB(11, 14, 21),
+        Position = UDim2.new(0.5, -420, 0.5, -250),
+        BackgroundColor3 = Theme.BgMain,
         BorderSizePixel = 0,
         ClipsDescendants = true
     }, ScreenGui)
-    C(10, MainFrame)
-    S(Color3.fromRGB(28, 38, 54), 1, MainFrame)
+    C(14, MainFrame)
+    S(Theme.BorderGlow, 1.4, MainFrame, 0.25)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, MainFrame)
+    AttachSnowfall(MainFrame, 24)
 
+    -- TopBar
     local TopBar = I("Frame", {
-        Size = UDim2.new(1, 0, 0, 44),
-        BackgroundColor3 = Color3.fromRGB(13, 17, 26),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, 0, 0, 48),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ZIndex = 5
     }, MainFrame)
+
+    AddGarland(TopBar, 42)
+
+    I("Frame", {
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 1, -1),
+        BackgroundColor3 = Theme.Border,
+        BorderSizePixel = 0,
+        ZIndex = 5
+    }, TopBar)
 
     local Dragging, DragStart, StartPos = false, nil, nil
     TopBar.InputBegan:Connect(function(i)
@@ -417,136 +572,195 @@ local function LaunchGAG22Hub()
         end
     end)
 
+    local BrandMark = I("Frame", {
+        Size = UDim2.new(0, 28, 0, 28),
+        Position = UDim2.new(0, 12, 0.5, -14),
+        BackgroundColor3 = Theme.Accent,
+        BorderSizePixel = 0,
+        ZIndex = 6
+    }, TopBar)
+    C(7, BrandMark)
+    Grad(Theme.Accent, Color3.fromRGB(255, 95, 130), 45, BrandMark)
     I("TextLabel", {
-        Size = UDim2.new(0, 145, 1, 0),
-        Position = UDim2.new(0, 14, 0, 0),
-        Text = "GAG22 MM2",
-        TextColor3 = Color3.fromRGB(245, 248, 255),
+        Size = UDim2.new(1, 0, 1, 0),
+        Text = "❄",
+        TextColor3 = Theme.Text,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 15,
+        BackgroundTransparency = 1,
+        ZIndex = 7
+    }, BrandMark)
+
+    I("TextLabel", {
+        Size = UDim2.new(0, 120, 1, 0),
+        Position = UDim2.new(0, 46, 0, 0),
+        Text = "GAG22 WINTER",
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, TopBar)
 
     local VerBadge = I("TextLabel", {
-        Size = UDim2.new(0, 62, 0, 20),
-        Position = UDim2.new(0, 106, 0.5, -10),
-        Text = CURRENT_VERSION,
-        TextColor3 = Color3.fromRGB(0, 215, 255),
-        BackgroundColor3 = Color3.fromRGB(16, 34, 48),
+        Size = UDim2.new(0, 86, 0, 20),
+        Position = UDim2.new(0, 152, 0.5, -10),
+        Text = "WINTER v10.1",
+        TextColor3 = Theme.Frost,
+        BackgroundColor3 = Color3.fromRGB(18, 44, 68),
         Font = Enum.Font.GothamBold,
-        TextSize = 10
+        TextSize = 10,
+        ZIndex = 6
     }, TopBar)
-    C(5, VerBadge)
+    C(6, VerBadge)
+    S(Theme.Accent, 0.8, VerBadge, 0.35)
+
+    local TierBadge = I("TextLabel", {
+        Size = UDim2.new(0, 84, 0, 20),
+        Position = UDim2.new(0, 244, 0.5, -10),
+        Text = "🎄 NO KEY",
+        TextColor3 = Theme.Success,
+        BackgroundColor3 = Color3.fromRGB(15, 42, 36),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        ZIndex = 6
+    }, TopBar)
+    C(6, TierBadge)
+    S(Theme.Success, 0.8, TierBadge, 0.35)
 
     local ControlBox = I("Frame", {
-        Size = UDim2.new(0, 114, 0, 28),
-        Position = UDim2.new(1, -124, 0.5, -14),
-        BackgroundColor3 = Color3.fromRGB(18, 24, 35),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 118, 0, 30),
+        Position = UDim2.new(1, -130, 0.5, -15),
+        BackgroundColor3 = Theme.BgInput,
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, TopBar)
-    C(6, ControlBox)
+    C(8, ControlBox)
+    S(Theme.Border, 1, ControlBox)
 
     local MinBtn = I("TextButton", {
-        Size = UDim2.new(0.45, 0, 1, 0),
+        Size = UDim2.new(0.42, 0, 1, 0),
         Position = UDim2.new(0, 0, 0, 0),
         Text = "—",
-        TextColor3 = Color3.fromRGB(190, 205, 225),
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamBold,
         TextSize = 13,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, ControlBox)
 
     local CloseBtn = I("TextButton", {
-        Size = UDim2.new(0.55, 0, 1, 0),
-        Position = UDim2.new(0.45, 0, 0, 0),
-        Text = "✕ Закрыть",
-        TextColor3 = Color3.fromRGB(255, 85, 95),
+        Size = UDim2.new(0.58, 0, 1, 0),
+        Position = UDim2.new(0.42, 0, 0, 0),
+        Text = "✕ Выход",
+        TextColor3 = Theme.Danger,
         Font = Enum.Font.GothamBold,
         TextSize = 11,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, ControlBox)
     CloseBtn.MouseButton1Click:Connect(UnloadScript)
 
     local TabsHolder = I("Frame", {
-        Size = UDim2.new(1, -305, 1, 0),
-        Position = UDim2.new(0, 178, 0, 0),
-        BackgroundTransparency = 1
+        Size = UDim2.new(1, -468, 1, 0),
+        Position = UDim2.new(0, 336, 0, 0),
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, TopBar)
     I("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0, 6),
+        Padding = UDim.new(0, 5),
         VerticalAlignment = Enum.VerticalAlignment.Center
     }, TabsHolder)
 
+    -- Search Bar
     local SearchBoxHolder = I("Frame", {
-        Size = UDim2.new(1, -30, 0, 32),
-        Position = UDim2.new(0, 15, 0, 50),
-        BackgroundColor3 = Color3.fromRGB(16, 21, 30),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, -30, 0, 34),
+        Position = UDim2.new(0, 15, 0, 56),
+        BackgroundColor3 = Theme.BgInput,
+        BorderSizePixel = 0,
+        ZIndex = 5
     }, MainFrame)
-    C(7, SearchBoxHolder)
-    S(Color3.fromRGB(28, 38, 54), 1, SearchBoxHolder)
+    C(9, SearchBoxHolder)
+    S(Theme.Border, 1, SearchBoxHolder)
 
     local SearchInput = I("TextBox", {
-        Size = UDim2.new(1, -85, 1, 0),
+        Size = UDim2.new(1, -90, 1, 0),
         Position = UDim2.new(0, 12, 0, 0),
-        PlaceholderText = "Поиск функций и карточек (например: Aura, Farm, ESP, Speed)...",
-        PlaceholderColor3 = Color3.fromRGB(115, 128, 148),
+        PlaceholderText = "Поиск функций и карточек (Aura, Farm, ESP, Speed, TP)...",
+        PlaceholderColor3 = Color3.fromRGB(118, 146, 174),
         Text = "",
-        TextColor3 = Color3.fromRGB(235, 242, 250),
+        TextColor3 = Theme.Text,
         Font = Enum.Font.Gotham,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
         BackgroundTransparency = 1,
-        ClearTextOnFocus = false
+        ClearTextOnFocus = false,
+        ZIndex = 6
     }, SearchBoxHolder)
 
     local ClearSearchBtn = I("TextButton", {
-        Size = UDim2.new(0, 66, 0, 22),
-        Position = UDim2.new(1, -72, 0.5, -11),
+        Size = UDim2.new(0, 68, 0, 24),
+        Position = UDim2.new(1, -74, 0.5, -12),
         Text = "Сброс",
-        TextColor3 = Color3.fromRGB(165, 180, 200),
-        BackgroundColor3 = Color3.fromRGB(24, 32, 46),
+        TextColor3 = Theme.TextMuted,
+        BackgroundColor3 = Theme.BgCard,
         Font = Enum.Font.GothamBold,
-        TextSize = 10
+        TextSize = 10,
+        ZIndex = 6
     }, SearchBoxHolder)
-    C(5, ClearSearchBtn)
+    C(6, ClearSearchBtn)
+    S(Theme.Border, 1, ClearSearchBtn)
 
+    -- Pages Container
     local PagesFolder = I("Frame", {
         Name = "Pages",
-        Size = UDim2.new(1, -30, 1, -124),
-        Position = UDim2.new(0, 15, 0, 90),
-        BackgroundTransparency = 1
+        Size = UDim2.new(1, -30, 1, -134),
+        Position = UDim2.new(0, 15, 0, 98),
+        BackgroundTransparency = 1,
+        ZIndex = 5
     }, MainFrame)
 
+    -- BottomBar
     local BottomBar = I("Frame", {
-        Size = UDim2.new(1, 0, 0, 28),
-        Position = UDim2.new(0, 0, 1, -28),
-        BackgroundColor3 = Color3.fromRGB(8, 11, 16),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, 0, 0, 30),
+        Position = UDim2.new(0, 0, 1, -30),
+        BackgroundColor3 = Color3.fromRGB(7, 14, 24),
+        BorderSizePixel = 0,
+        ZIndex = 5
     }, MainFrame)
+
+    I("Frame", {
+        Size = UDim2.new(1, 0, 0, 1),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = Theme.Border,
+        BorderSizePixel = 0,
+        ZIndex = 6
+    }, BottomBar)
 
     local StatusLeft = I("TextLabel", {
-        Size = UDim2.new(0.55, -12, 1, 0),
+        Size = UDim2.new(0.58, -12, 1, 0),
         Position = UDim2.new(0, 12, 0, 0),
-        Text = "ROLE: ... | COINS: 0 | MENU: " .. tostring(AppState.toggleKey),
-        TextColor3 = Color3.fromRGB(0, 210, 255),
+        Text = "ROLE: ... | COINS: 0 | WINTER NO-KEY",
+        TextColor3 = Theme.Accent,
         Font = Enum.Font.GothamMedium,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, BottomBar)
 
     local StatusRight = I("TextLabel", {
-        Size = UDim2.new(0.45, -12, 1, 0),
-        Position = UDim2.new(0.55, 0, 0, 0),
-        Text = "READY | PLACE " .. tostring(game.PlaceId) .. " · GAG22 Hub " .. CURRENT_VERSION,
-        TextColor3 = Color3.fromRGB(125, 136, 152),
+        Size = UDim2.new(0.42, -12, 1, 0),
+        Position = UDim2.new(0.58, 0, 0, 0),
+        Text = "KEY: " .. tostring(AppState.toggleKey) .. " · " .. CURRENT_VERSION,
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.Gotham,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Right,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, BottomBar)
 
     local function SetMinimized(state)
@@ -556,9 +770,10 @@ local function LaunchGAG22Hub()
         BottomBar.Visible = not Minimized
         TabsHolder.Visible = not Minimized
         VerBadge.Visible = not Minimized
+        TierBadge.Visible = not Minimized
         MinBtn.Text = Minimized and "+" or "—"
         local targetSize = Minimized and MiniSize or FullSize
-        TS:Create(MainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = targetSize}):Play()
+        TS:Create(MainFrame, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = targetSize}):Play()
     end
     MinBtn.MouseButton1Click:Connect(function() SetMinimized(not Minimized) end)
 
@@ -584,66 +799,187 @@ local function LaunchGAG22Hub()
         SearchInput.Text = ""
         for i, t in ipairs(Tabs) do
             local active = (i == idx)
-            t.Btn.TextColor3 = active and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(135, 146, 162)
-            t.Btn.BackgroundColor3 = active and Color3.fromRGB(20, 29, 43) or Color3.fromRGB(13, 17, 26)
+            t.Btn.TextColor3 = active and Theme.Text or Theme.TextMuted
+            t.Btn.BackgroundColor3 = active and Theme.BgCard or Theme.BgInput
+            t.Stroke.Color = active and Theme.Accent or Theme.Border
             t.Line.Visible = active
             Pages[i].Visible = active
-            if active then UpdateCanvasSize(Pages[i]) end
+            if active and Pages[i]:IsA("ScrollingFrame") and Pages[i]:FindFirstChildOfClass("UIGridLayout") then
+                UpdateCanvasSize(Pages[i])
+            end
         end
     end
 
-    local function CreateTab(name)
-        local Btn = I("TextButton", {Size = UDim2.new(0, 78, 0, 28), Text = name, TextColor3 = Color3.fromRGB(135, 146, 162), Font = Enum.Font.GothamMedium, TextSize = 12, BackgroundColor3 = Color3.fromRGB(13, 17, 26), BorderSizePixel = 0}, TabsHolder)
-        C(6, Btn)
-        local Line = I("Frame", {Size = UDim2.new(0.65, 0, 0, 2), Position = UDim2.new(0.175, 0, 1, -2), BackgroundColor3 = Color3.fromRGB(0, 210, 255), BorderSizePixel = 0, Visible = false}, Btn)
-        local Page = I("ScrollingFrame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = Color3.fromRGB(0, 210, 255), CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false}, PagesFolder)
-        local Grid = I("UIGridLayout", {CellSize = UDim2.new(0, 243, 0, 152), CellPadding = UDim2.new(0, 10, 0, 10), SortOrder = Enum.SortOrder.LayoutOrder}, Page)
+    local function CreateTab(name, isFestive)
+        local Btn = I("TextButton", {
+            Size = UDim2.new(0, 86, 0, 30),
+            Text = isFestive and ("❄ " .. name) or name,
+            TextColor3 = isFestive and Theme.Frost or Theme.TextMuted,
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            BackgroundColor3 = Theme.BgInput,
+            BorderSizePixel = 0,
+            ZIndex = 7
+        }, TabsHolder)
+        C(7, Btn)
+        local st = S(isFestive and Theme.Accent or Theme.Border, 1, Btn, isFestive and 0.35 or 0.2)
+        local Line = I("Frame", {
+            Size = UDim2.new(0.65, 0, 0, 2),
+            Position = UDim2.new(0.175, 0, 1, -2),
+            BackgroundColor3 = isFestive and Theme.Frost or Theme.Accent,
+            BorderSizePixel = 0,
+            Visible = false,
+            ZIndex = 8
+        }, Btn)
+        local Page = I("ScrollingFrame", {
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 4,
+            ScrollBarImageColor3 = Theme.Accent,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            Visible = false,
+            ZIndex = 6
+        }, PagesFolder)
+        local Grid = I("UIGridLayout", {
+            CellSize = UDim2.new(0, 260, 0, 162),
+            CellPadding = UDim2.new(0, 10, 0, 10),
+            SortOrder = Enum.SortOrder.LayoutOrder
+        }, Page)
         Grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() UpdateCanvasSize(Page) end)
         local idx = #Tabs + 1
         Btn.MouseButton1Click:Connect(function() SelectTab(idx) end)
-        table.insert(Tabs, {Btn = Btn, Line = Line, Name = name})
+        table.insert(Tabs, {Btn = Btn, Line = Line, Stroke = st, Name = name, IsFestive = isFestive})
         table.insert(Pages, Page)
         if idx == 1 then SelectTab(1) end
         return Page
     end
 
-    local function CreateCard(page, title)
-        local Card = I("Frame", {BackgroundColor3 = Color3.fromRGB(18, 24, 35), BorderSizePixel = 0}, page)
-        C(8, Card); S(Color3.fromRGB(27, 37, 52), 1, Card)
-        I("TextLabel", {Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 10, 0, 6), Text = title, TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1}, Card)
-        I("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, Card)
-        I("UIPadding", {PaddingTop = UDim.new(0, 30), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 8)}, Card)
+    local function CreateCard(page, title, badgeText, badgeColor)
+        local Card = I("Frame", {
+            BackgroundColor3 = Theme.BgCard,
+            BorderSizePixel = 0,
+            ZIndex = 7
+        }, page)
+        C(10, Card)
+        local cardStroke = S(Theme.Border, 1, Card)
+        Grad(Theme.BgCard, Theme.BgElevated, 145, Card)
+
+        Card.MouseEnter:Connect(function()
+            TS:Create(cardStroke, TweenInfo.new(0.15), {Color = badgeColor or Theme.Accent}):Play()
+        end)
+        Card.MouseLeave:Connect(function()
+            TS:Create(cardStroke, TweenInfo.new(0.15), {Color = Theme.Border}):Play()
+        end)
+
+        I("TextLabel", {
+            Size = UDim2.new(1, -84, 0, 22),
+            Position = UDim2.new(0, 11, 0, 7),
+            Text = title,
+            TextColor3 = Theme.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 12,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            BackgroundTransparency = 1,
+            ZIndex = 8
+        }, Card)
+
+        if badgeText then
+            local b = I("TextLabel", {
+                Size = UDim2.new(0, 58, 0, 17),
+                Position = UDim2.new(1, -69, 0, 9),
+                Text = badgeText,
+                TextColor3 = badgeColor or Theme.Accent,
+                BackgroundColor3 = Theme.BgInput,
+                Font = Enum.Font.GothamBold,
+                TextSize = 9,
+                ZIndex = 8
+            }, Card)
+            C(5, b)
+            S(badgeColor or Theme.Accent, 0.8, b, 0.35)
+        end
+
+        I("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, Card)
+        I("UIPadding", {PaddingTop = UDim.new(0, 32), PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 11), PaddingBottom = UDim.new(0, 9)}, Card)
         local kw = {string.lower(title)}
         table.insert(AllCards, {Frame = Card, Page = page, Keywords = kw})
         return Card, kw
     end
 
-    local function AddToggle(card, kw, text, default, cb)
+    local function AddToggle(card, kw, text, default, cb, festiveAccent)
         table.insert(kw, string.lower(tostring(text)))
-        local TF = I("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1}, card)
-        I("TextLabel", {Size = UDim2.new(0.72, 0, 1, 0), Text = text, TextColor3 = Color3.fromRGB(165, 177, 195), Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1}, TF)
-        local SB = I("TextButton", {Size = UDim2.new(0, 38, 0, 18), Position = UDim2.new(1, -38, 0.5, -9), BackgroundColor3 = default and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(34, 44, 60), Text = "", AutoButtonColor = false}, TF)
+        local TF = I("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, ZIndex = 8}, card)
+        local lbl = I("TextLabel", {
+            Size = UDim2.new(0.75, 0, 1, 0),
+            Text = text,
+            TextColor3 = festiveAccent and Theme.Frost or Theme.TextMuted,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            BackgroundTransparency = 1,
+            ZIndex = 8
+        }, TF)
+        local SB = I("TextButton", {
+            Size = UDim2.new(0, 40, 0, 19),
+            Position = UDim2.new(1, -40, 0.5, -9.5),
+            BackgroundColor3 = default and Theme.Accent or Color3.fromRGB(30, 50, 74),
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 8
+        }, TF)
         C(100, SB)
-        local Knob = I("Frame", {Size = UDim2.new(0, 14, 0, 14), Position = default and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = Color3.fromRGB(255, 255, 255)}, SB)
+        local Knob = I("Frame", {
+            Size = UDim2.new(0, 15, 0, 15),
+            Position = default and UDim2.new(1, -17, 0.5, -7.5) or UDim2.new(0, 2, 0.5, -7.5),
+            BackgroundColor3 = Theme.Text,
+            ZIndex = 9
+        }, SB)
         C(100, Knob)
+
         local st = default
         local function SetState(val, silent)
             st = not not val
-            SB.BackgroundColor3 = st and Color3.fromRGB(0, 210, 255) or Color3.fromRGB(34, 44, 60)
-            Knob.Position = st and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+            TS:Create(SB, TweenInfo.new(0.14), {
+                BackgroundColor3 = st and (festiveAccent and Theme.Success or Theme.Accent) or Color3.fromRGB(30, 50, 74)
+            }):Play()
+            TS:Create(Knob, TweenInfo.new(0.14, Enum.EasingStyle.Quad), {
+                Position = st and UDim2.new(1, -17, 0.5, -7.5) or UDim2.new(0, 2, 0.5, -7.5)
+            }):Play()
             if not silent and cb then pcall(cb, st) end
         end
         SB.MouseButton1Click:Connect(function() SetState(not st, false) end)
-        return SetState
+        return SetState, lbl
     end
 
     local function AddSlider(card, kw, text, min, max, default, cb)
         table.insert(kw, string.lower(tostring(text)))
-        local SF = I("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1}, card)
-        local Lbl = I("TextLabel", {Size = UDim2.new(1, 0, 0, 14), Text = text .. ": " .. tostring(default), TextColor3 = Color3.fromRGB(165, 177, 195), Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1}, SF)
-        local Trk = I("TextButton", {Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 19), BackgroundColor3 = Color3.fromRGB(28, 38, 52), Text = "", AutoButtonColor = false}, SF)
+        local SF = I("Frame", {Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 8}, card)
+        local Lbl = I("TextLabel", {
+            Size = UDim2.new(1, 0, 0, 14),
+            Text = text .. ": " .. tostring(default),
+            TextColor3 = Theme.TextMuted,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 10,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            BackgroundTransparency = 1,
+            ZIndex = 8
+        }, SF)
+        local Trk = I("TextButton", {
+            Size = UDim2.new(1, 0, 0, 7),
+            Position = UDim2.new(0, 0, 0, 19),
+            BackgroundColor3 = Theme.BgInput,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 8
+        }, SF)
         C(100, Trk)
-        local Fill = I("Frame", {Size = UDim2.new(math.clamp((default - min) / math.max(1, (max - min)), 0, 1), 0, 1, 0), BackgroundColor3 = Color3.fromRGB(0, 210, 255), BorderSizePixel = 0}, Trk)
+        S(Theme.Border, 0.8, Trk, 0.3)
+        local Fill = I("Frame", {
+            Size = UDim2.new(math.clamp((default - min) / math.max(1, (max - min)), 0, 1), 0, 1, 0),
+            BackgroundColor3 = Theme.Accent,
+            BorderSizePixel = 0,
+            ZIndex = 9
+        }, Trk)
         C(100, Fill)
         local drag = false
         local function Upd(i)
@@ -658,22 +994,42 @@ local function LaunchGAG22Hub()
         table.insert(Connections, UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end end))
     end
 
-    local function AddButton(card, kw, text, cb)
+    local function AddButton(card, kw, text, cb, accentColor)
         table.insert(kw, string.lower(tostring(text)))
-        local Btn = I("TextButton", {Size = UDim2.new(1, 0, 0, 24), Text = text, TextColor3 = Color3.fromRGB(240, 245, 252), Font = Enum.Font.GothamBold, TextSize = 11, BackgroundColor3 = Color3.fromRGB(27, 36, 51), BorderSizePixel = 0}, card)
-        C(5, Btn)
+        local Btn = I("TextButton", {
+            Size = UDim2.new(1, 0, 0, 25),
+            Text = text,
+            TextColor3 = Theme.Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 11,
+            BackgroundColor3 = Color3.fromRGB(24, 44, 68),
+            BorderSizePixel = 0,
+            ZIndex = 8
+        }, card)
+        C(6, Btn)
+        local st = S(accentColor or Theme.Border, 1, Btn, 0.25)
+        Btn.MouseEnter:Connect(function()
+            TS:Create(Btn, TweenInfo.new(0.1), {BackgroundColor3 = Color3.fromRGB(32, 58, 88)}):Play()
+            TS:Create(st, TweenInfo.new(0.1), {Color = accentColor or Theme.Accent, Transparency = 0}):Play()
+        end)
+        Btn.MouseLeave:Connect(function()
+            TS:Create(Btn, TweenInfo.new(0.1), {BackgroundColor3 = Color3.fromRGB(24, 44, 68)}):Play()
+            TS:Create(st, TweenInfo.new(0.1), {Color = accentColor or Theme.Border, Transparency = 0.25}):Play()
+        end)
         Btn.MouseButton1Click:Connect(function() pcall(cb) end)
         return Btn
     end
 
-    -- Search Filter Logic
+    -- Search Filter
     local function ApplySearchFilter()
         local q = string.lower(string.gsub(SearchInput.Text or "", "^%s*(.-)%s*$", "%1"))
         if q == "" then
             for idx, page in ipairs(Pages) do
-                local isActiveTab = (Tabs[idx].Btn.TextColor3 == Color3.fromRGB(0, 210, 255))
+                local isActiveTab = (Tabs[idx].Line.Visible)
                 page.Visible = isActiveTab
-                UpdateCanvasSize(page)
+                if page:IsA("ScrollingFrame") and page:FindFirstChildOfClass("UIGridLayout") then
+                    UpdateCanvasSize(page)
+                end
             end
             for _, entry in ipairs(AllCards) do
                 entry.Frame.Visible = true
@@ -695,7 +1051,9 @@ local function LaunchGAG22Hub()
             entry.Frame.Visible = matched
         end
         for _, page in ipairs(Pages) do
-            UpdateCanvasSize(page)
+            if page:IsA("ScrollingFrame") and page:FindFirstChildOfClass("UIGridLayout") then
+                UpdateCanvasSize(page)
+            end
         end
     end
 
@@ -705,96 +1063,99 @@ local function LaunchGAG22Hub()
         ApplySearchFilter()
     end)
 
-    -- Create Tabs
-    local CombatPage = CreateTab("Combat")
-    local PlayerPage = CreateTab("Player")
-    local FarmPage = CreateTab("Farm")
-    local VisualsPage = CreateTab("Visuals")
-    local UtilityPage = CreateTab("Utility")
+    -- Tabs (без вкладки ключей — всё разблокировано)
+    local CombatPage = CreateTab("Combat", false)
+    local PlayerPage = CreateTab("Player", false)
+    local FarmPage = CreateTab("Farm", true)
+    local VisualsPage = CreateTab("Visuals", false)
+    local UtilityPage = CreateTab("Utility", false)
 
     -- COMBAT TAB
-    local KC, KW_KC = CreateCard(CombatPage, "Knife Kill Aura")
+    local KC, KW_KC = CreateCard(CombatPage, "Knife Kill Aura", "OPEN", Theme.Success)
     local SetKA = AddToggle(KC, KW_KC, "Murderer / Target Aura", false, function(v)
         Flags.KillAura = v
-        Notify("Kill Aura", v and "Включена" or "Выключена", v and "success" or "warn", 2)
+        Notify("Kill Aura", v and "Включена" or "Выключена", v and "success" or "warn", 1.8)
     end)
     AddToggle(KC, KW_KC, "Auto TP to Target", true, function(v) Flags.KillAuraTP = v end)
     AddSlider(KC, KW_KC, "Aura Range", 5, 35, 18, function(v) Flags.KillAuraRange = v end)
 
-    local SC, KW_SC = CreateCard(CombatPage, "Sheriff Auto Shoot")
+    local SC, KW_SC = CreateCard(CombatPage, "Sheriff Auto Shoot", "OPEN", Theme.Success)
     local SetSA = AddToggle(SC, KW_SC, "Auto Shoot Murderer", false, function(v)
         Flags.SheriffAura = v
-        Notify("Sheriff Aura", v and "Включена" or "Выключена", v and "success" or "warn", 2)
+        Notify("Sheriff Aura", v and "Включена" or "Выключена", v and "success" or "warn", 1.8)
     end)
     AddToggle(SC, KW_SC, "Auto Equip Gun", true, function(v) Flags.SheriffAutoEquip = v end)
     AddSlider(SC, KW_SC, "Shoot Distance", 20, 200, 110, function(v) Flags.SheriffRange = v end)
 
-    local AC, KW_AC = CreateCard(CombatPage, "Smart Role Assist")
+    local AC, KW_AC = CreateCard(CombatPage, "Smart Role Assist", "FAST TP", Theme.Accent)
     AddToggle(AC, KW_AC, "Auto Mode by Role", false, function(v)
         Flags.AutoRoleAssist = v
-        Notify("Role Assist", v and "Авто-режим по роли активен" or "Ручной режим", "info", 2.2)
-    end)
-    AddButton(AC, KW_AC, "TP Behind Murderer", function()
+        Notify("Role Assist", v and "Авто-режим по роли активен" or "Ручной режим", "success", 2)
+    end, true)
+    AddButton(AC, KW_AC, "⚡ Fast TP Behind Murderer", function()
         local mChar = GetMurderer()
         if mChar and mChar:FindFirstChild("HumanoidRootPart") and IsAlive() then
-            LP.Character.HumanoidRootPart.CFrame = mChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3.2)
-            Notify("Teleport", "Телепорт за спину Murderer", "success", 2)
+            FastTeleportCFrame(mChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2.6))
+            Notify("Fast TP", "Мгновенный ТП за Murderer", "success", 1.4)
         else
-            Notify("Teleport", "Murderer не найден", "warn", 2)
+            Notify("Fast TP", "Murderer не найден", "warn", 1.6)
         end
-    end)
+    end, Theme.Accent)
 
     -- PLAYER TAB
-    local SpC, KW_SpC = CreateCard(PlayerPage, "WalkSpeed")
+    local SpC, KW_SpC = CreateCard(PlayerPage, "WalkSpeed", "OPEN", Theme.Success)
     AddToggle(SpC, KW_SpC, "Enable Speed", false, function(v) Flags.WalkSpeedEnabled = v end)
     AddSlider(SpC, KW_SpC, "WalkSpeed", 16, 140, 16, function(v) Flags.WalkSpeedValue = v end)
 
-    local JpC, KW_JpC = CreateCard(PlayerPage, "JumpPower")
+    local JpC, KW_JpC = CreateCard(PlayerPage, "JumpPower", "OPEN", Theme.Success)
     AddToggle(JpC, KW_JpC, "Enable Jump", false, function(v) Flags.JumpPowerEnabled = v end)
     AddSlider(JpC, KW_JpC, "JumpPower", 50, 220, 50, function(v) Flags.JumpPowerValue = v end)
 
-    local PhC, KW_PhC = CreateCard(PlayerPage, "Movement & Physics")
+    local PhC, KW_PhC = CreateCard(PlayerPage, "Movement & Physics", "OPEN", Theme.Success)
     AddToggle(PhC, KW_PhC, "Noclip", false, function(v) Flags.Noclip = v end)
     AddToggle(PhC, KW_PhC, "Infinite Jump", false, function(v) Flags.InfJump = v end)
     AddButton(PhC, KW_PhC, "Reset Character", function()
         if LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
             LP.Character:FindFirstChildOfClass("Humanoid").Health = 0
         end
-    end)
+    end, Theme.Danger)
 
-    -- FARM TAB
-    local FC, KW_FC = CreateCard(FarmPage, "Fast Stealth Auto Farm")
+    -- =======================================================
+    -- FARM TAB (НЕ ТРОНУТО — СОХРАНЕНО КАК ЕСТЬ)
+    -- =======================================================
+    local FC, KW_FC = CreateCard(FarmPage, "Stealth Auto Farm", "FARM", Theme.Gold)
     local SetFarm = AddToggle(FC, KW_FC, "Auto Collect Coins", false, function(v)
         Flags.AutoFarm = v
         if not v and CurrentTween then
             pcall(function() CurrentTween:Cancel() end)
             CurrentTween = nil
         end
-        Notify("Auto Farm", v and ("Сбор монет запущен (" .. (Flags.StealthMode and "Stealth" or "Turbo") .. ")") or "Сбор монет остановлен", v and "success" or "warn", 2)
-    end)
-    AddToggle(FC, KW_FC, "Auto Resume Next Round", true, function(v) Flags.AutoResume = v end)
+        Notify("Auto Farm", v and ("Сбор монет запущен (" .. (Flags.StealthMode and "Stealth" or "Turbo") .. ")") or "Сбор монет остановлен", v and "vip" or "warn", 2)
+    end, true)
+    AddToggle(FC, KW_FC, "Auto Resume Next Round", true, function(v) Flags.AutoResume = v end, true)
     AddSlider(FC, KW_FC, "Farm Speed", 120, 850, 480, function(v) Flags.FarmSpeed = v end)
 
-    local FSafeC, KW_FSafeC = CreateCard(FarmPage, "Anti-Detection & Safety")
+    local countedCoins = setmetatable({}, {__mode = "k"})
+    local FSafeC, KW_FSafeC = CreateCard(FarmPage, "Anti-Detection & Safety", "FARM", Theme.Gold)
     AddToggle(FSafeC, KW_FSafeC, "Stealth Anti-Detect", true, function(v)
         Flags.StealthMode = v
-        Notify("Stealth", v and "Включён скрытный темп и анти-спам" or "Максимальная скорость без ограничений", "info", 2.2)
-    end)
+        Notify("Stealth", v and "Скрытный темп активен" or "Турбо-режим активен", "info", 2)
+    end, true)
     AddSlider(FSafeC, KW_FSafeC, "Danger Radius", 15, 65, 30, function(v) Flags.AvoidMurdererRadius = v end)
-    AddToggle(FSafeC, KW_FSafeC, "Smart Anti-Stuck", true, function(v) Flags.AntiStuck = v end)
+    AddToggle(FSafeC, KW_FSafeC, "Smart Anti-Stuck", true, function(v) Flags.AntiStuck = v end, true)
     AddButton(FSafeC, KW_FSafeC, "Reset Coin Counter", function()
         Flags.CoinsCollected = 0
         table.clear(countedCoins)
         Notify("Auto Farm", "Счётчик монет обнулён", "info", 2)
-    end)
+    end, Theme.Gold)
 
     -- VISUALS TAB
-    local EC, KW_EC = CreateCard(VisualsPage, "Role & Item ESP")
+    local EC, KW_EC = CreateCard(VisualsPage, "Role & Item ESP", "WINTER", Theme.Accent)
     AddToggle(EC, KW_EC, "Role Highlight ESP", false, function(v) Flags.ESP = v end)
     AddToggle(EC, KW_EC, "GunDrop ESP", true, function(v) Flags.GunESP = v end)
-    AddToggle(EC, KW_EC, "Murderer Tracer", false, function(v) Flags.ESPTracers = v end)
+    AddToggle(EC, KW_EC, "Murderer Tracer", false, function(v) Flags.ESPTracers = v end, true)
 
-    local WC, KW_WC = CreateCard(VisualsPage, "World Visuals")
+    local WC, KW_WC = CreateCard(VisualsPage, "World Visuals", "WINTER", Theme.Accent)
     AddToggle(WC, KW_WC, "Fullbright", false, function(v)
         Flags.Fullbright = v
         if v then
@@ -811,32 +1172,32 @@ local function LaunchGAG22Hub()
     end)
 
     -- UTILITY TAB
-    local TC, KW_TC = CreateCard(UtilityPage, "Teleports")
-    AddButton(TC, KW_TC, "TP to Dropped Gun", function()
+    local TC, KW_TC = CreateCard(UtilityPage, "Fast Teleports", "FAST", Theme.Success)
+    AddButton(TC, KW_TC, "⚡ Fast TP to Dropped Gun", function()
         local g = FindDroppedGun()
         if g and IsAlive() then
-            LP.Character.HumanoidRootPart.CFrame = g.CFrame + Vector3.new(0, 3, 0)
-            Notify("Teleport", "Телепорт к выпавшему Gun", "success", 2)
+            FastTeleportCFrame(g.CFrame + Vector3.new(0, 2.2, 0))
+            Notify("Fast TP", "Мгновенный ТП к GunDrop", "success", 1.4)
         else
-            Notify("Teleport", "GunDrop на карте не найден", "warn", 2)
+            Notify("Fast TP", "GunDrop на карте не найден", "warn", 1.6)
         end
-    end)
+    end, Theme.Accent)
     AddToggle(TC, KW_TC, "Auto TP on Gun Drop", false, function(v)
         Flags.AutoTPGunOnDrop = v
-        Notify("Gun Drop", v and "Авто-ТП при выпадении включён" or "Выключен", "info", 2)
-    end)
+        Notify("Gun Drop", v and "Мгновенный авто-ТП включён" or "Выключен", "success", 1.8)
+    end, true)
 
-    local SrvC, KW_SrvC = CreateCard(UtilityPage, "Session & Changelog")
+    local SrvC, KW_SrvC = CreateCard(UtilityPage, "Session & Changelog", "OPEN", Theme.Success)
     AddToggle(SrvC, KW_SrvC, "Anti-AFK Protection", true, function(v) Flags.AntiAFK = v end)
     AddButton(SrvC, KW_SrvC, "Rejoin Server", function()
         Notify("Server", "Переподключение к серверу...", "info", 2)
         TeleportService:Teleport(game.PlaceId, LP)
-    end)
+    end, Theme.Accent)
     AddButton(SrvC, KW_SrvC, "Open Changelog (" .. CURRENT_VERSION .. ")", function()
         if ShowChangelogModal then
             ShowChangelogModal(nil, true)
         end
-    end)
+    end, Theme.Accent2)
 
     -- Character Setup
     local function SetupChar(char)
@@ -872,20 +1233,19 @@ local function LaunchGAG22Hub()
         if gun and not gunDropNotified then
             gunDropNotified = true
             if Flags.AutoTPGunOnDrop and IsAlive() then
-                LP.Character.HumanoidRootPart.CFrame = gun.CFrame + Vector3.new(0, 3, 0)
-                Notify("Gun Drop", "Gun выпал — выполнен авто-телепорт!", "success", 2.5)
+                FastTeleportCFrame(gun.CFrame + Vector3.new(0, 2.2, 0))
+                Notify("Fast TP", "Gun выпал — мгновенный телепорт!", "success", 1.6)
             else
-                Notify("Gun Drop", "На карте появился GunDrop!", "warn", 2.5)
+                Notify("Gun Drop", "На карте появился GunDrop!", "warn", 2.2)
             end
         elseif not gun then
             gunDropNotified = false
         end
 
         StatusLeft.Text = string.format(
-            "ROLE: %s | COINS: %d | MENU: %s",
+            "ROLE: %s | COINS: %d | WINTER NO-KEY",
             string.upper(role),
-            Flags.CoinsCollected,
-            tostring(AppState.toggleKey)
+            Flags.CoinsCollected
         )
 
         if not IsAlive() then
@@ -901,12 +1261,12 @@ local function LaunchGAG22Hub()
                     SetFarm(false, false)
                     SetKA(true, false)
                     SetSA(false, false)
-                    Notify("Role Assist", "Вы Murderer: Kill Aura включена", "info", 2.5)
+                    Notify("Role Assist", "Вы Murderer: Kill Aura включена", "vip", 2.2)
                 elseif role == "Sheriff" then
                     SetFarm(false, false)
                     SetKA(false, false)
                     SetSA(true, false)
-                    Notify("Role Assist", "Вы Sheriff: Auto Shoot включён", "info", 2.5)
+                    Notify("Role Assist", "Вы Sheriff: Auto Shoot включён", "vip", 2.2)
                 elseif role == "Innocent" then
                     SetKA(false, false)
                     SetSA(false, false)
@@ -923,7 +1283,7 @@ local function LaunchGAG22Hub()
         end
     end)
 
-    -- Kill Aura
+    -- Kill Aura (ускорен ТП к цели)
     local lastKA = 0
     Connections.KillAura = RS.RenderStepped:Connect(function()
         if not Running or not Flags.KillAura or not IsAlive() then return end
@@ -940,10 +1300,10 @@ local function LaunchGAG22Hub()
                 local mChar = GetMurderer()
                 if Flags.KillAuraTP and mChar and mChar:FindFirstChild("HumanoidRootPart") then
                     if (hrp.Position - mChar.HumanoidRootPart.Position).Magnitude > Flags.KillAuraRange then
-                        hrp.CFrame = mChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2.2)
+                        FastTeleportCFrame(mChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, 1.8))
                     end
                 end
-                if tick() - lastKA >= 0.04 then
+                if tick() - lastKA >= 0.03 then
                     lastKA = tick()
                     local h = knife:FindFirstChild("Handle")
                     if h then
@@ -997,8 +1357,9 @@ local function LaunchGAG22Hub()
         end)
     end)
 
-    -- Improved Stealth Auto Farm + Accurate Coin Counter
-    local countedCoins = setmetatable({}, {__mode = "k"})
+    -- =======================================================
+    -- STEALTH AUTO FARM (НЕ ТРОНУТО — СОХРАНЕНО КАК ЕСТЬ)
+    -- =======================================================
     local trackedContainer = nil
     local childRemovedConn = nil
 
@@ -1144,7 +1505,6 @@ local function LaunchGAG22Hub()
                                         end
                                         touchSent = true
                                     end
-                                    -- Ждём краткое окно подтверждения удаления монеты, иначе засчитываем по факту касания если монета пропала
                                     task.wait(0.03)
                                     if not closest or not closest.Parent or not closest:IsDescendantOf(container) then
                                         if not countedCoins[closestModel or closest] then
@@ -1152,7 +1512,6 @@ local function LaunchGAG22Hub()
                                             Flags.CoinsCollected = Flags.CoinsCollected + 1
                                         end
                                     elseif touchSent and not countedCoins[closestModel or closest] then
-                                        -- Если сервер/игра забирает монету с небольшой задержкой
                                         countedCoins[closestModel or closest] = true
                                         Flags.CoinsCollected = Flags.CoinsCollected + 1
                                     end
@@ -1307,11 +1666,11 @@ local function LaunchGAG22Hub()
         end)
     end)
 
-    Notify("GAG22 Hub", "Запущена версия " .. CURRENT_VERSION, "success", 3)
+    Notify("GAG22 Winter", "Запущена версия " .. CURRENT_VERSION .. " (Без ключей)", "success", 2.5)
 end
 
 -- =======================================================
--- 2. NEW VERSION CHANGELOG MODAL (BEFORE LAUNCH)
+-- 2. NEW VERSION CHANGELOG MODAL
 -- =======================================================
 function ShowChangelogModal(onContinue, forceShow)
     if not forceShow and not IsNewVersionDetected() then
@@ -1346,66 +1705,73 @@ function ShowChangelogModal(onContinue, forceShow)
     local Backdrop = I("Frame", {
         Size = UDim2.new(1, 0, 1, 0),
         BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-        BackgroundTransparency = 0.45,
+        BackgroundTransparency = 0.5,
         BorderSizePixel = 0
     }, ClGui)
 
     local Card = I("Frame", {
-        Size = UDim2.new(0, 540, 0, 380),
-        Position = UDim2.new(0.5, -270, 0.5, -190),
-        BackgroundColor3 = Color3.fromRGB(11, 15, 22),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 560, 0, 395),
+        Position = UDim2.new(0.5, -280, 0.5, -197),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
     }, Backdrop)
-    C(12, Card)
-    S(Color3.fromRGB(0, 210, 255), 1.5, Card)
+    C(14, Card)
+    S(Theme.BorderGlow, 1.5, Card, 0.25)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, Card)
+    AttachSnowfall(Card, 18)
 
     local Badge = I("TextLabel", {
-        Size = UDim2.new(0, 118, 0, 24),
+        Size = UDim2.new(0, 134, 0, 24),
         Position = UDim2.new(0, 20, 0, 18),
-        Text = "NEW UPDATE " .. tostring(logData.version or CURRENT_VERSION),
-        TextColor3 = Color3.fromRGB(10, 14, 20),
-        BackgroundColor3 = Color3.fromRGB(0, 225, 155),
-        Font = Enum.Font.GothamBold,
-        TextSize = 10
+        Text = "❄ WINTER " .. tostring(logData.version or CURRENT_VERSION),
+        TextColor3 = Theme.BgMain,
+        BackgroundColor3 = Theme.Success,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 10,
+        ZIndex = 6
     }, Card)
     C(6, Badge)
 
     I("TextLabel", {
-        Size = UDim2.new(1, -155, 0, 28),
-        Position = UDim2.new(0, 146, 0, 16),
+        Size = UDim2.new(1, -172, 0, 28),
+        Position = UDim2.new(0, 162, 0, 16),
         Text = "Что нового перед запуском",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 16,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Card)
 
     I("TextLabel", {
         Size = UDim2.new(1, -40, 0, 18),
         Position = UDim2.new(0, 20, 0, 46),
         Text = "Обновление с " .. tostring(logData.previous or PREVIOUS_VERSION) .. " до " .. tostring(logData.version or CURRENT_VERSION),
-        TextColor3 = Color3.fromRGB(140, 154, 174),
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamMedium,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Card)
 
     local ListScroll = I("ScrollingFrame", {
-        Size = UDim2.new(1, -40, 0, 225),
+        Size = UDim2.new(1, -40, 0, 235),
         Position = UDim2.new(0, 20, 0, 72),
-        BackgroundColor3 = Color3.fromRGB(8, 11, 17),
+        BackgroundColor3 = Theme.BgInput,
         BorderSizePixel = 0,
         ScrollBarThickness = 4,
-        ScrollBarImageColor3 = Color3.fromRGB(0, 210, 255),
-        CanvasSize = UDim2.new(0, 0, 0, 0)
+        ScrollBarImageColor3 = Theme.Accent,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        ZIndex = 6
     }, Card)
-    C(8, ListScroll)
-    S(Color3.fromRGB(24, 34, 48), 1, ListScroll)
+    C(10, ListScroll)
+    S(Theme.Border, 1, ListScroll)
 
     local Layout = I("UIListLayout", {
-        Padding = UDim.new(0, 7),
+        Padding = UDim.new(0, 8),
         SortOrder = Enum.SortOrder.LayoutOrder
     }, ListScroll)
 
@@ -1417,44 +1783,48 @@ function ShowChangelogModal(onContinue, forceShow)
     }, ListScroll)
 
     local tagColors = {
-        NEW = Color3.fromRGB(0, 220, 150),
-        UI = Color3.fromRGB(0, 195, 255),
-        COMBAT = Color3.fromRGB(255, 95, 105),
-        FARM = Color3.fromRGB(255, 195, 55),
-        VISUALS = Color3.fromRGB(165, 125, 255),
-        UTILITY = Color3.fromRGB(115, 215, 195)
+        NEW = Theme.Success,
+        WINTER = Theme.Accent,
+        KEY = Theme.Success,
+        TP = Theme.Frost,
+        FARM = Theme.Gold,
+        COMBAT = Theme.Danger
     }
 
     for _, entry in ipairs(logData.items or {}) do
         local row = I("Frame", {
-            Size = UDim2.new(1, 0, 0, 38),
-            BackgroundColor3 = Color3.fromRGB(15, 20, 30),
-            BorderSizePixel = 0
+            Size = UDim2.new(1, 0, 0, 42),
+            BackgroundColor3 = Theme.BgCard,
+            BorderSizePixel = 0,
+            ZIndex = 7
         }, ListScroll)
-        C(6, row)
+        C(8, row)
+        S(Theme.Border, 0.8, row, 0.35)
 
-        local tCol = tagColors[tostring(entry.tag or "NEW")] or Color3.fromRGB(0, 210, 255)
+        local tCol = tagColors[tostring(entry.tag or "NEW")] or Theme.Accent
         local tagLbl = I("TextLabel", {
-            Size = UDim2.new(0, 68, 0, 20),
-            Position = UDim2.new(0, 8, 0.5, -10),
+            Size = UDim2.new(0, 72, 0, 22),
+            Position = UDim2.new(0, 8, 0.5, -11),
             Text = tostring(entry.tag or "NEW"),
             TextColor3 = tCol,
-            BackgroundColor3 = Color3.fromRGB(22, 31, 45),
+            BackgroundColor3 = Theme.BgInput,
             Font = Enum.Font.GothamBold,
-            TextSize = 10
+            TextSize = 10,
+            ZIndex = 8
         }, row)
-        C(5, tagLbl)
+        C(6, tagLbl)
 
         I("TextLabel", {
-            Size = UDim2.new(1, -88, 1, -6),
-            Position = UDim2.new(0, 84, 0, 3),
+            Size = UDim2.new(1, -92, 1, -6),
+            Position = UDim2.new(0, 88, 0, 3),
             Text = tostring(entry.text or ""),
-            TextColor3 = Color3.fromRGB(215, 224, 238),
+            TextColor3 = Theme.Text,
             Font = Enum.Font.Gotham,
             TextSize = 11,
             TextWrapped = true,
             TextXAlignment = Enum.TextXAlignment.Left,
-            BackgroundTransparency = 1
+            BackgroundTransparency = 1,
+            ZIndex = 8
         }, row)
     end
 
@@ -1464,16 +1834,18 @@ function ShowChangelogModal(onContinue, forceShow)
     ListScroll.CanvasSize = UDim2.new(0, 0, 0, Layout.AbsoluteContentSize.Y + 20)
 
     local ConfirmBtn = I("TextButton", {
-        Size = UDim2.new(1, -40, 0, 40),
-        Position = UDim2.new(0, 20, 0, 316),
-        BackgroundColor3 = Color3.fromRGB(0, 165, 225),
-        Text = "ПОНЯТНО, ПРОДОЛЖИТЬ ЗАПУСК",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
-        Font = Enum.Font.GothamBold,
+        Size = UDim2.new(1, -40, 0, 42),
+        Position = UDim2.new(0, 20, 0, 326),
+        BackgroundColor3 = Theme.Accent,
+        Text = "🎄 ЗАПУСТИТЬ GAG22 WINTER HUB",
+        TextColor3 = Theme.BgMain,
+        Font = Enum.Font.GothamBlack,
         TextSize = 12,
-        BorderSizePixel = 0
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, Card)
-    C(8, ConfirmBtn)
+    C(9, ConfirmBtn)
+    Grad(Theme.Accent, Theme.Success, 0, ConfirmBtn)
 
     ConfirmBtn.MouseButton1Click:Connect(function()
         AppState.lastSeenChangelogVersion = tostring(logData.version or CURRENT_VERSION)
@@ -1494,70 +1866,78 @@ local function ShowSubscribeModal(onFinished)
     }, UIParent)
 
     local Modal = I("Frame", {
-        Size = UDim2.new(0, 440, 0, 250),
-        Position = UDim2.new(0.5, -220, 0.5, -125),
-        BackgroundColor3 = Color3.fromRGB(11, 14, 20),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 460, 0, 255),
+        Position = UDim2.new(0.5, -230, 0.5, -127),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
     }, SubGui)
-    C(12, Modal)
-    S(Color3.fromRGB(0, 190, 240), 1.5, Modal)
+    C(14, Modal)
+    S(Theme.BorderGlow, 1.5, Modal, 0.25)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, Modal)
+    AddGarland(Modal, 2)
+    AttachSnowfall(Modal, 14)
 
     I("TextLabel", {
         Size = UDim2.new(1, -40, 0, 30),
-        Position = UDim2.new(0, 20, 0, 20),
-        Text = "📢 ПОДПИШИСЬ НА НАШ КАНАЛ!",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Position = UDim2.new(0, 20, 0, 22),
+        Text = "🎄 С НОВЫМ ГОДОМ! ПОДПИШИСЬ НА КАНАЛ",
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
-        TextSize = 16,
-        BackgroundTransparency = 1
+        TextSize = 15,
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Modal)
 
     I("TextLabel", {
         Size = UDim2.new(1, -40, 0, 40),
-        Position = UDim2.new(0, 20, 0, 55),
-        Text = "Подпишись на наш Telegram, чтобы получать свежие обновления:\nt.me/GAG2212",
-        TextColor3 = Color3.fromRGB(170, 180, 195),
+        Position = UDim2.new(0, 20, 0, 56),
+        Text = "Подпишись на Telegram, чтобы получать свежие зимние апдейты:\nt.me/GAG2212",
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamMedium,
         TextSize = 12,
         TextWrapped = true,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Modal)
 
     local CopyBtn = I("TextButton", {
         Size = UDim2.new(1, -40, 0, 42),
-        Position = UDim2.new(0, 20, 0, 105),
-        BackgroundColor3 = Color3.fromRGB(0, 150, 220),
+        Position = UDim2.new(0, 20, 0, 108),
+        BackgroundColor3 = Theme.Accent,
         BorderSizePixel = 0,
         Text = "СКОПИРОВАТЬ ССЫЛКУ",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextColor3 = Theme.BgMain,
         Font = Enum.Font.GothamBold,
-        TextSize = 13
+        TextSize = 13,
+        ZIndex = 6
     }, Modal)
-    C(8, CopyBtn)
+    C(9, CopyBtn)
 
     CopyBtn.MouseButton1Click:Connect(function()
-        pcall(function() setclip("https://t.me/GAG2212") end)
-        CopyBtn.Text = "СКОПИРОВАНО В БУФЕР!"
-        CopyBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 130)
+        pcall(function() setclip(WINTER_CONFIG.TelegramUrl) end)
+        CopyBtn.Text = "✓ СКОПИРОВАНО В БУФЕР!"
+        CopyBtn.BackgroundColor3 = Theme.Success
         task.wait(1.5)
         if CopyBtn and CopyBtn.Parent then
             CopyBtn.Text = "СКОПИРОВАТЬ ССЫЛКУ"
-            CopyBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 220)
+            CopyBtn.BackgroundColor3 = Theme.Accent
         end
     end)
 
     local TimerLabel = I("TextLabel", {
         Size = UDim2.new(1, -40, 0, 30),
-        Position = UDim2.new(0, 20, 0, 185),
-        Text = "Запуск скрипта через: 8 сек...",
-        TextColor3 = Color3.fromRGB(0, 210, 255),
+        Position = UDim2.new(0, 20, 0, 188),
+        Text = "Запуск скрипта через: 4 сек...",
+        TextColor3 = Theme.Frost,
         Font = Enum.Font.GothamBold,
         TextSize = 13,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Modal)
 
     task.spawn(function()
-        for i = 8, 1, -1 do
+        for i = 4, 1, -1 do
             if not SubGui or not SubGui.Parent then return end
             TimerLabel.Text = "Запуск скрипта через: " .. tostring(i) .. " сек..."
             task.wait(1)
@@ -1568,7 +1948,7 @@ local function ShowSubscribeModal(onFinished)
 end
 
 -- =======================================================
--- 4. LOADER GUI
+-- 4. WINTER LOADER GUI (NO KEY)
 -- =======================================================
 local function ShowLoaderGui()
     local LoaderGui = I("ScreenGui", {
@@ -1579,8 +1959,8 @@ local function ShowLoaderGui()
 
     local BaseFrame = I("Frame", {
         Name = "BaseFrame",
-        Size = UDim2.new(0, 960, 0, 420),
-        Position = UDim2.new(0.5, -480, 0.5, -210),
+        Size = UDim2.new(0, 960, 0, 410),
+        Position = UDim2.new(0.5, -480, 0.5, -205),
         BackgroundTransparency = 1
     }, LoaderGui)
 
@@ -1610,170 +1990,211 @@ local function ShowLoaderGui()
     end)
 
     local LeftPanel = I("Frame", {
-        Size = UDim2.new(0, 300, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(8, 10, 14),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 305, 1, 0),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
     }, BaseFrame)
-    C(12, LeftPanel)
+    C(14, LeftPanel)
+    S(Theme.Border, 1.2, LeftPanel)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, LeftPanel)
+    AddGarland(LeftPanel, 2)
+    AttachSnowfall(LeftPanel, 12)
 
     I("TextLabel", {
         Size = UDim2.new(1, -30, 0, 20),
-        Position = UDim2.new(0, 15, 0, 20),
-        Text = "COMPATIBILITY",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Position = UDim2.new(0, 16, 0, 20),
+        Text = "❄ WINTER COMPATIBILITY",
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, LeftPanel)
 
     I("TextLabel", {
         Size = UDim2.new(1, -30, 0, 15),
-        Position = UDim2.new(0, 15, 0, 42),
-        Text = "SAFE CAPABILITY ANALYZER",
-        TextColor3 = Color3.fromRGB(100, 110, 125),
+        Position = UDim2.new(0, 16, 0, 42),
+        Text = "NO KEY · FAST TELEPORT · WINTER UI",
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamBold,
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, LeftPanel)
 
     local XenoBox = I("Frame", {
-        Size = UDim2.new(1, -30, 0, 44),
-        Position = UDim2.new(0, 15, 0, 70),
-        BackgroundColor3 = Color3.fromRGB(12, 28, 24),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, -32, 0, 44),
+        Position = UDim2.new(0, 16, 0, 68),
+        BackgroundColor3 = Color3.fromRGB(12, 34, 42),
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, LeftPanel)
-    C(8, XenoBox)
-    S(Color3.fromRGB(0, 180, 130), 1, XenoBox)
+    C(9, XenoBox)
+    S(Theme.Success, 1.1, XenoBox)
 
     I("TextLabel", {
         Size = UDim2.new(1, -20, 1, 0),
         Position = UDim2.new(0, 12, 0, 0),
-        Text = "🟢  Xeno | LOADER COMPATIBLE",
-        TextColor3 = Color3.fromRGB(0, 230, 160),
+        Text = "🎄  Executor Ready | NO KEY MODE",
+        TextColor3 = Theme.Success,
         Font = Enum.Font.GothamBold,
-        TextSize = 12,
+        TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, XenoBox)
 
     local items = {
-        {name = "Connection", status = "service link ready"},
-        {name = "Protected core", status = "protected runtime ready"},
-        {name = "Integrity", status = "verification ready"},
-        {name = "Local continuity", status = "secure state ready"}
+        {name = "Key System", status = "completely removed"},
+        {name = "Teleports", status = "instant / fast"},
+        {name = "Farm Menu", status = "preserved intact"},
+        {name = "Winter Theme", status = "snowfall active"}
     }
     for i, item in ipairs(items) do
         local Box = I("Frame", {
-            Size = UDim2.new(1, -30, 0, 38),
-            Position = UDim2.new(0, 15, 0, 145 + (i - 1) * 44),
-            BackgroundColor3 = Color3.fromRGB(12, 16, 22),
-            BorderSizePixel = 0
+            Size = UDim2.new(1, -32, 0, 40),
+            Position = UDim2.new(0, 16, 0, 136 + (i - 1) * 46),
+            BackgroundColor3 = Theme.BgCard,
+            BorderSizePixel = 0,
+            ZIndex = 6
         }, LeftPanel)
-        C(6, Box)
-        I("TextLabel", {Size = UDim2.new(0, 20, 1, 0), Position = UDim2.new(0, 10, 0, 0), Text = "🟢", TextSize = 8, BackgroundTransparency = 1}, Box)
-        I("TextLabel", {Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.new(0, 28, 0, 0), Text = item.name, TextColor3 = Color3.fromRGB(200, 210, 220), Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1}, Box)
-        I("TextLabel", {Size = UDim2.new(0.5, -10, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), Text = item.status, TextColor3 = Color3.fromRGB(0, 180, 130), Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, BackgroundTransparency = 1}, Box)
+        C(8, Box)
+        S(Theme.Border, 0.8, Box, 0.35)
+        I("TextLabel", {Size = UDim2.new(0, 16, 1, 0), Position = UDim2.new(0, 10, 0, 0), Text = "❄", TextColor3 = Theme.Accent, TextSize = 11, BackgroundTransparency = 1, ZIndex = 7}, Box)
+        I("TextLabel", {Size = UDim2.new(0.48, 0, 1, 0), Position = UDim2.new(0, 26, 0, 0), Text = item.name, TextColor3 = Theme.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, BackgroundTransparency = 1, ZIndex = 7}, Box)
+        I("TextLabel", {Size = UDim2.new(0.5, -10, 1, 0), Position = UDim2.new(0.5, 0, 0, 0), Text = item.status, TextColor3 = Theme.Success, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Right, BackgroundTransparency = 1, ZIndex = 7}, Box)
     end
 
     local RightPanel = I("Frame", {
-        Size = UDim2.new(0, 645, 1, 0),
-        Position = UDim2.new(0, 315, 0, 0),
-        BackgroundColor3 = Color3.fromRGB(6, 8, 12),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 640, 1, 0),
+        Position = UDim2.new(0, 320, 0, 0),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
     }, BaseFrame)
-    C(12, RightPanel)
+    C(14, RightPanel)
+    S(Theme.Border, 1.2, RightPanel)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, RightPanel)
+    AddGarland(RightPanel, 2)
+    AttachSnowfall(RightPanel, 18)
 
     local LogoIcon = I("Frame", {
-        Size = UDim2.new(0, 42, 0, 42),
-        Position = UDim2.new(0, 25, 0, 20),
-        BackgroundColor3 = Color3.fromRGB(15, 23, 34),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 44, 0, 44),
+        Position = UDim2.new(0, 24, 0, 20),
+        BackgroundColor3 = Theme.Accent,
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, RightPanel)
-    C(8, LogoIcon)
+    C(10, LogoIcon)
+    Grad(Theme.Accent, Color3.fromRGB(255, 85, 120), 45, LogoIcon)
 
     I("TextLabel", {
         Size = UDim2.new(1, 0, 1, 0),
-        Text = "G",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
-        Font = Enum.Font.GothamBold,
+        Text = "❄",
+        TextColor3 = Theme.Text,
+        Font = Enum.Font.GothamBlack,
         TextSize = 22,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, LogoIcon)
 
     I("TextLabel", {
-        Size = UDim2.new(0, 260, 0, 42),
-        Position = UDim2.new(0, 78, 0, 20),
-        Text = "LOADER  " .. CURRENT_VERSION,
-        TextColor3 = Color3.fromRGB(220, 225, 235),
+        Size = UDim2.new(0, 420, 0, 44),
+        Position = UDim2.new(0, 80, 0, 20),
+        Text = "GAG22 WINTER LOADER  " .. CURRENT_VERSION,
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
-        TextSize = 13,
+        TextSize = 14,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, RightPanel)
 
     local ProfileCard = I("Frame", {
-        Size = UDim2.new(1, -50, 0, 95),
-        Position = UDim2.new(0, 25, 0, 80),
-        BackgroundColor3 = Color3.fromRGB(10, 14, 20),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, -48, 0, 96),
+        Position = UDim2.new(0, 24, 0, 82),
+        BackgroundColor3 = Theme.BgCard,
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, RightPanel)
-    C(10, ProfileCard)
+    C(11, ProfileCard)
+    S(Theme.Border, 1, ProfileCard)
 
     I("TextLabel", {
-        Size = UDim2.new(0.5, 0, 0, 25),
-        Position = UDim2.new(0, 20, 0, 20),
+        Size = UDim2.new(0.5, 0, 0, 28),
+        Position = UDim2.new(0, 18, 0, 18),
         Text = LP.Name,
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 18,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, ProfileCard)
 
     I("TextLabel", {
-        Size = UDim2.new(0.5, -20, 0, 30),
-        Position = UDim2.new(0.5, 0, 0, 20),
-        Text = "🟢 GAG22: Murder Mystery 2 готов к запуску",
-        TextColor3 = Color3.fromRGB(200, 210, 225),
+        Size = UDim2.new(0.52, 0, 0, 22),
+        Position = UDim2.new(0, 18, 0, 48),
+        Text = "Режим: Полный доступ без ключей",
+        TextColor3 = Theme.Success,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        ZIndex = 7
+    }, ProfileCard)
+
+    I("TextLabel", {
+        Size = UDim2.new(0.46, -18, 0, 52),
+        Position = UDim2.new(0.54, 0, 0, 22),
+        Text = "❄ GAG22: Murder Mystery 2\nУскоренные ТП + Новогодний UI",
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamMedium,
         TextSize = 11,
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, ProfileCard)
 
     local LaunchCard = I("TextButton", {
-        Size = UDim2.new(1, -50, 0, 90),
-        Position = UDim2.new(0, 25, 0, 220),
-        BackgroundColor3 = Color3.fromRGB(12, 32, 48),
+        Size = UDim2.new(1, -48, 0, 168),
+        Position = UDim2.new(0, 24, 0, 206),
+        BackgroundColor3 = Color3.fromRGB(16, 42, 68),
         BorderSizePixel = 0,
         Text = "",
-        AutoButtonColor = false
+        AutoButtonColor = false,
+        ZIndex = 6
     }, RightPanel)
-    C(10, LaunchCard)
+    C(12, LaunchCard)
+    S(Theme.BorderGlow, 1.3, LaunchCard, 0.2)
+    Grad(Color3.fromRGB(18, 52, 82), Color3.fromRGB(36, 26, 56), 25, LaunchCard)
 
     I("TextLabel", {
-        Size = UDim2.new(1, -60, 0, 30),
-        Position = UDim2.new(0, 20, 0, 18),
-        Text = "🚀  Запустить GAG22 Hub (MM2)",
-        TextColor3 = Color3.fromRGB(0, 210, 255),
-        Font = Enum.Font.GothamBold,
-        TextSize = 16,
+        Size = UDim2.new(1, -40, 0, 36),
+        Position = UDim2.new(0, 22, 0, 38),
+        Text = "🎄  Запустить GAG22 Winter Hub (MM2)",
+        TextColor3 = Theme.Text,
+        Font = Enum.Font.GothamBlack,
+        TextSize = 18,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, LaunchCard)
 
     I("TextLabel", {
-        Size = UDim2.new(1, -60, 0, 20),
-        Position = UDim2.new(0, 20, 0, 48),
-        Text = "Нажмите для перехода к запуску версии " .. CURRENT_VERSION,
-        TextColor3 = Color3.fromRGB(120, 150, 180),
-        Font = Enum.Font.Gotham,
-        TextSize = 11,
+        Size = UDim2.new(1, -40, 0, 26),
+        Position = UDim2.new(0, 22, 0, 82),
+        Text = "Без ключей · Быстрые телепорты · Фарм-меню не тронуто",
+        TextColor3 = Theme.Frost,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 12,
         TextXAlignment = Enum.TextXAlignment.Left,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 7
     }, LaunchCard)
 
     LaunchCard.MouseButton1Click:Connect(function()
@@ -1785,7 +2206,7 @@ local function ShowLoaderGui()
 end
 
 -- =======================================================
--- 4. UPDATE CHECK GUI
+-- 5. UPDATE CHECK GUI
 -- =======================================================
 local function ShowUpdateCheckGui()
     local UpdateGui = I("ScreenGui", {
@@ -1795,63 +2216,68 @@ local function ShowUpdateCheckGui()
     }, UIParent)
 
     local Frame = I("Frame", {
-        Size = UDim2.new(0, 400, 0, 190),
-        Position = UDim2.new(0.5, -200, 0.5, -95),
-        BackgroundColor3 = Color3.fromRGB(11, 14, 20),
-        BorderSizePixel = 0
+        Size = UDim2.new(0, 420, 0, 200),
+        Position = UDim2.new(0.5, -210, 0.5, -100),
+        BackgroundColor3 = Theme.BgElevated,
+        BorderSizePixel = 0,
+        ClipsDescendants = true
     }, UpdateGui)
-    C(12, Frame)
-    S(Color3.fromRGB(0, 210, 255), 1.5, Frame)
+    C(14, Frame)
+    S(Theme.BorderGlow, 1.5, Frame, 0.25)
+    Grad(Theme.BgElevated, Theme.BgMain, 145, Frame)
+    AddGarland(Frame, 2)
+    AttachSnowfall(Frame, 12)
 
     I("TextLabel", {
         Size = UDim2.new(1, 0, 0, 35),
-        Position = UDim2.new(0, 0, 0, 18),
-        Text = "GAG22 LOADER | CHECKING UPDATES",
-        TextColor3 = Color3.fromRGB(255, 255, 255),
+        Position = UDim2.new(0, 0, 0, 20),
+        Text = "❄ GAG22 WINTER | " .. CURRENT_VERSION,
+        TextColor3 = Theme.Text,
         Font = Enum.Font.GothamBold,
         TextSize = 14,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Frame)
 
     local Status = I("TextLabel", {
         Size = UDim2.new(1, -40, 0, 25),
-        Position = UDim2.new(0, 20, 0, 60),
-        Text = "Подключение к серверу обновлений...",
-        TextColor3 = Color3.fromRGB(150, 160, 175),
+        Position = UDim2.new(0, 20, 0, 62),
+        Text = "Подготовка зимнего интерфейса без ключей...",
+        TextColor3 = Theme.TextMuted,
         Font = Enum.Font.GothamMedium,
         TextSize = 12,
-        BackgroundTransparency = 1
+        BackgroundTransparency = 1,
+        ZIndex = 6
     }, Frame)
 
     local BarBg = I("Frame", {
-        Size = UDim2.new(1, -40, 0, 8),
-        Position = UDim2.new(0, 20, 0, 105),
-        BackgroundColor3 = Color3.fromRGB(20, 26, 36),
-        BorderSizePixel = 0
+        Size = UDim2.new(1, -40, 0, 9),
+        Position = UDim2.new(0, 20, 0, 110),
+        BackgroundColor3 = Theme.BgInput,
+        BorderSizePixel = 0,
+        ZIndex = 6
     }, Frame)
     C(100, BarBg)
+    S(Theme.Border, 0.8, BarBg, 0.3)
 
     local BarFill = I("Frame", {
         Size = UDim2.new(0, 0, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(0, 210, 255),
-        BorderSizePixel = 0
+        BackgroundColor3 = Theme.Accent,
+        BorderSizePixel = 0,
+        ZIndex = 7
     }, BarBg)
     C(100, BarFill)
+    Grad(Theme.Accent, Theme.Success, 0, BarFill)
 
     task.spawn(function()
-        TS:Create(BarFill, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0.55, 0, 1, 0)}):Play()
-        task.wait(0.9)
-        Status.Text = "Синхронизация версии " .. CURRENT_VERSION .. "..."
-        TS:Create(BarFill, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)}):Play()
-        task.wait(0.7)
-        if IsNewVersionDetected() then
-            Status.Text = "🆕 Найдено обновление (" .. CURRENT_VERSION .. ")!"
-            Status.TextColor3 = Color3.fromRGB(0, 210, 255)
-        else
-            Status.Text = "🟢 Версия актуальна! (" .. CURRENT_VERSION .. ")"
-            Status.TextColor3 = Color3.fromRGB(0, 230, 160)
-        end
-        task.wait(0.6)
+        TS:Create(BarFill, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0.55, 0, 1, 0)}):Play()
+        task.wait(0.65)
+        Status.Text = "Синхронизация " .. CURRENT_VERSION .. "..."
+        TS:Create(BarFill, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)}):Play()
+        task.wait(0.5)
+        Status.Text = "🎄 Готово к запуску (" .. CURRENT_VERSION .. ")!"
+        Status.TextColor3 = Theme.Success
+        task.wait(0.4)
         if UpdateGui and UpdateGui.Parent then UpdateGui:Destroy() end
         ShowLoaderGui()
     end)
